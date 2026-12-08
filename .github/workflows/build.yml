@@ -1,0 +1,51 @@
+name: Build Android APK
+
+on:
+  push:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: "3.24.5"
+          channel: "stable"
+
+      - name: Generate Android files and copy icon & Kotlin activity
+        run: |
+          flutter create --platforms=android --org com.meganet --project-name mega_net .
+          rm -rf test
+          mkdir -p android/app/src/main/kotlin/com/meganet/mega_net
+          cp custom_android/MainActivity.kt android/app/src/main/kotlin/com/meganet/mega_net/MainActivity.kt
+          for d in mipmap-mdpi mipmap-hdpi mipmap-xhdpi; do
+            mkdir -p "android/app/src/main/res/$d"
+            cp assets/icons/ic_launcher_192.png "android/app/src/main/res/$d/ic_launcher.png"
+          done
+          for d in mipmap-xxhdpi mipmap-xxxhdpi; do
+            mkdir -p "android/app/src/main/res/$d"
+            cp assets/icons/ic_launcher_512.png "android/app/src/main/res/$d/ic_launcher.png"
+          done
+
+      - name: Configure Android permissions
+        run: |
+          sed -i 's|<application|<uses-permission android:name="android.permission.INTERNET"/>\n    <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>\n    <application|' android/app/src/main/AndroidManifest.xml
+
+      - name: Build APK
+        run: |
+          flutter pub get
+          flutter build apk --release
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mega-net-apk
+          path: build/app/outputs/flutter-apk/app-release.apk
